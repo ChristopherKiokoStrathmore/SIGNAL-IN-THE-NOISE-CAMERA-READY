@@ -1,0 +1,239 @@
+\documentclass[twoside,11pt]{article}
+
+% Official AfriLang / Overleaf JMLR template (jmlr2e).
+% The preprint option avoids an incorrect "Journal of Machine Learning Research"
+% running header (no JMLR volume is assigned). The required conference footer is
+% added on the first page via the template's title-page footer mechanism.
+\usepackage[preprint]{jmlr2e}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+
+% Title-page footer: copyright + CC-BY (jmlr2e preprint) plus the required
+% AfriLang / PMLR proceedings line.
+\jmlrheading{2026}{2026}{1-\pageref{LastPage}}{}{}{}{Christopher Kioko, Kevin Obote, Kennedy Senagi, and John Olukuru}
+\usepackage{lastpage}
+\makeatletter
+\def\ps@jmlrtps{\let\@mkboth\@gobbletwo
+  \def\@oddhead{}%
+  \def\@oddfoot{\parbox[t]{\textwidth}{\raggedright\scriptsize
+    \copyright 2026 Christopher Kioko, Kevin Obote, Kennedy Senagi, and John Olukuru.\\[3pt]
+    License: CC-BY 4.0, see \url{https://creativecommons.org/licenses/by/4.0/}.\\[3pt]
+    Proceedings of ``2026 AI for African Languages Conference. PMLR 2026.''\hfill}}%
+  \def\@evenhead{}\def\@evenfoot{}}
+\makeatother
+
+\ShortHeadings{Signal in the Noise}{Kioko et al.}
+\firstpageno{1}
+
+\begin{document}
+
+\title{Signal in the Noise: A Multi-Task Transformer for Triaging Code-Switched Messages in Kenyan Telecommunications}
+
+\author{\name Christopher Kioko \email Christopher.kioko@strathmore.edu \\
+       \name Kevin Obote \email kevin.obote@strathmore.edu \\
+       \name Kennedy Senagi \email ksenagi@strathmore.edu \\
+       \name John Olukuru \email jolukuru@strathmore.edu \\
+       \addr Strathmore Institute of Mathematical Sciences\\
+       Strathmore University\\
+       Nairobi, Kenya}
+
+\maketitle
+
+\begin{abstract}%
+Telecommunications providers in Kenya receive very large volumes of customer messages each day across social and digital channels, written in a fluid mixture of English, Swahili and Sheng. These messages are sorted and prioritized manually, a process that is slow, labour-intensive and inconsistent, in which agents struggle to spot the few genuinely urgent cases, such as failed money transfers or service outages, among routine enquiries. This paper presents a multi-task transformer that triages code-switched English--Swahili--Sheng customer-care messages by issue, sentiment and urgency simultaneously, built on a partially fine-tuned African-language encoder (AfroXLMR-large) feeding three prediction heads: an issue classifier over ten operational categories, a binary sentiment classifier, and an ordinal urgency estimator. The central finding is diagnostic rather than architectural: across all three heads, performance was governed by label quality rather than by model capacity. We did not run encoder or hyperparameter ablations. The agent category tags proved to be workflow dispositions rather than content classes; a keyword-heuristic sentiment labeller reported an inflated macro-F1 of 0.835 that fell to 0.673 under honest human evaluation; and silver urgency labels produced by small language models agreed with human judgement at only Cohen's $\kappa$ 0.147 and, more dangerously, systematically under-called emergencies, recovering barely half of genuine crises. We introduce a reusable label-rescue methodology (audit against human gold, quality-gate before scaling, distil with a strong teacher, and weight trusted labels above distilled ones). On a leakage-free, human-adjudicated gold test set the deployed model reached emergency recall of 0.765 (39/51) with urgency quadratic-weighted $\kappa$ 0.574. We further show that a jointly trained multi-task model, once its data-scarce urgency head was un-starved through validated relabelling, matched or exceeded single-task baselines on the two operationally critical heads. Absolute figures are reported honestly, distinguishing leakage-clean gold-test results from validation-split estimates. The system is deployed as a production inference service. We argue that in low-resource, code-switched NLP the highest-leverage intervention is not a larger model but a disciplined label pipeline.
+\end{abstract}
+
+\begin{keywords}
+  natural language processing, multi-task learning, code-switching, African-language transformers, customer-care triage, urgency detection, label quality, low-resource languages, label validation
+\end{keywords}
+
+\section{Introduction}
+
+A customer sends a message: ``My money was sent but haijafika, I can't reach anyone.'' It is calm, contains no exclamation marks, no capitalised shouting, and no word a keyword filter would flag as urgent, yet it describes money that has left one account and not arrived in another, the single most time-critical event a mobile-money operator handles. A triage system that reads this message as routine has failed at exactly the case it exists to catch. This paper is about building a system that does not fail that case, and about the discovery, made three separate times, that the obstacle to doing so was almost never the model.
+
+\subsection{Background}
+
+Telecommunications is among the most economically significant sectors in Kenya, and the volume of customer communication it must handle has grown in step with its reach. Mobile connectivity is now effectively universal, and customer behaviour has shifted away from voice and SMS toward internet-based messaging, so that a growing share of customer contact now arrives as free text through social media and messaging applications rather than through phone calls \citep{ferdinand2025systematic}. This has made natural language processing central to modern customer operations: contemporary systems are expected not merely to answer questions but to understand what a customer needs, how they feel, and how quickly the matter must be handled, often within seconds \citep{shah2023review}.
+
+A defining feature of customer communication in Kenya is code-switching: alternating between two or more languages within a single conversation, and frequently within a single sentence. Kenyan customers routinely mix English, Swahili and Sheng, an urban hybrid vernacular that itself blends Swahili, English and other local languages \citep{mazrui1995slang,githiora2018sheng}. This is not careless writing but the normal register of everyday digital communication in the region, grounded in Swahili--English code-switching and now the unmarked urban vernacular of Kenyan youth \citep{abdulaziz1997sheng,githiora2018sheng}, so any system intended to read such messages must handle it as a first-class property of the text rather than as noise. Transformer models \citep{vaswani2017attention} are the standard approach for text classification, but most are trained predominantly on high-resource languages and handle code-switched African text poorly; encoders pretrained on African-language data, such as AfroXLMR \citep{alabi2022adapting}, close part of this gap. A recent synthesis of the Swahili NLP landscape names code-switching, alongside data scarcity and morphological modelling, as one of the field's core unresolved technical challenges \citep{obote2026case}, precisely the challenge this paper confronts directly rather than abstracts away.
+
+\subsection{The problem, and what it turned out to be about}
+
+An operator receiving thousands of messages each day sorts them largely by hand, a process that is slow, expensive and inconsistent, and that under high volume routinely allows urgent cases to wait behind routine ones \citep{shah2023review}. Three limitations leave this context poorly served by standard classification. First, most published work targets high-resource languages and does not address dense English--Swahili--Sheng code-switching \citep{muhammad2023semeval}. Second, existing systems typically treat categorization and sentiment as separate problems and rarely model urgency, the operational question of how quickly a message must be actioned, as a distinct, ordered signal \citep{gatto2022identifying,le2025learning}. Third, and most consequentially, the labels available in an operational archive cannot be trusted on their face: agent category tags are workflow dispositions rather than content categories, sentiment labels derive from a keyword heuristic and are circular rather than independently valid, and any labels generated automatically by a weak model can be unreliable in ways that must be measured rather than assumed \citep{agro2023handling}.
+
+We set out to address the first two limitations with a multi-task African-language model and found, three times over, that the third was the binding constraint.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item \emph{A diagnostic finding.} Label quality, not model capacity, was the binding constraint on multi-task triage in this setting, shown independently across three heads.
+\item \emph{A specific failure mode.} Cheap language-model labellers do not merely add noise to urgency labels: they systematically soften emergencies, hedging genuine crises toward the safe middle of an ordinal scale.
+\item \emph{A reusable label-rescue methodology,} evaluated on a leakage-free human-gold test set on which the deployed model reached emergency recall of 0.765 (39/51).
+\item \emph{A controlled single-task versus multi-task comparison on identical clean labels,} showing joint training reached parity or better on the operationally critical heads once the data-scarce urgency head was un-starved through validated relabelling.
+\end{enumerate}
+Throughout, we separate leakage-clean gold-test results from validation-split estimates that are known to be optimistic, and treat that separation as a matter of integrity rather than presentation.
+
+\section{Related Work}
+
+\paragraph{Text classification for customer support.}
+Transformer models have become the default for ticket categorisation and prioritisation, outperforming rule-based and classical baselines \citep{ferdinand2025systematic,marcuzzo2022multilevel}, yet the reviewed literature is almost entirely English-centric \citep{shah2023review}. \citet{marcuzzo2022multilevel} fine-tuned BERT on tens of thousands of complaints and bug reports but did not model urgency, and the survey of \citet{zangari2023ticket} reports that in real deployments even strong pretrained models achieve only modest F1 because of jargon, ambiguous labels and inconsistent annotation, an observation that directly motivates our attention to label quality. \citet{le2025learning} report strong IT-ticket prioritisation results but treat priority as a single flat label.
+
+\paragraph{African-language and code-switched classification.}
+AfriSenti \citep{muhammad2023semeval} established the first Africa-centric SemEval task, and work arising from it showed that African-pretrained encoders, notably AfroXLMR \citep{alabi2022adapting}, outperform general multilingual models; \citet{belay2025afroxlmr} introduced the AfriSocial corpus and used it to adapt AfroXLMR further. This cluster establishes African-language encoders as capable on code-mixed text but stops at sentiment and related social-media tasks, and Sheng specifically remains under-represented in pretraining data. Closer to our setting, \citet{obote2025bridging} built an end-to-end Kiswahili audio-to-text pipeline combining speech recognition, sentiment classification and summarisation, reporting only 60\% sentiment accuracy despite strong transcription quality; that gap between transcription and downstream sentiment performance on Swahili text is further evidence that sentiment labelling, not just language coverage, is the harder problem this paper treats as a first-order concern rather than an afterthought.
+
+\paragraph{Label noise and LLM-assisted annotation.}
+Because supervised models learn only what their labels teach \citep{johnson2022survey}, \citet{agro2023handling} showed that BERT is robust to random noise but that realistic, feature-dependent noise significantly degrades performance and resists generic remedies, a finding demonstrated on Hausa and Yoruba and directly relevant here. Large language models are increasingly used to generate labels at scale \citep{raju2025afroxlmr}, but such labels are only as trustworthy as their validation, and the instability of Cohen's $\kappa$ under class imbalance motivates complementary agreement coefficients \citep{gwet2008computing}.
+
+\paragraph{Urgency and ordinal classification.}
+\citet{gatto2022identifying} modelled clinical query severity and, crucially, showed severity is inferable from short informal text without explicit keywords, the property our calm-emergency example depends on. In customer support, urgency is typically folded into a coarse priority score \citep{le2025learning}; it has not been modelled as a first-class, separately validated ordinal signal in a commercial code-switched setting, which is the gap this work occupies.
+
+\section{Methodology}
+
+The study followed the Cross-Industry Standard Process for Data Mining (CRISP-DM) \citep{wirth2000crisp}, and its machine-learning-oriented successor CRISP-ML(Q) \citep{studer2021towards} for the modelling, evaluation and deployment phases, where quality-assurance and monitoring concerns are treated explicitly. CRISP-DM has previously proven effective on operational Kenyan telecommunications data: applied to an enterprise churn-prediction pipeline on 8,454 business accounts, it supported systematic handling of severe class imbalance and produced an explainable, deployed model \citep{makokha2026predicting}, the same combination of real operator data, class imbalance and deployment orientation this study confronts for triage rather than churn.
+
+\subsection{Business understanding}
+
+The operational objective was to read an inbound message and produce three signals that let the operator route and prioritize it: its category (what the message is about), its polarity (the sentiment it carries), and its level of urgency (how quickly it must be actioned). Success meant a model whose judgements, and in particular whose urgency judgements, agreed with human judgement on unseen messages, so that urgent cases could be surfaced automatically.
+
+\subsection{Data understanding}
+
+The study used anonymized inbound customer-care messages from an anonymized Kenyan mobile network operator. The raw export comprised approximately 526,000 message records, of which roughly 25,000 carried a non-null agent sentiment score, each record containing the message text with operational metadata (channel, message type, timestamp), agent-assigned category tags and an agent-assigned sentiment score, authored in a mixture of English, Swahili and Sheng. The agent category metadata contained roughly two hundred distinct atomic tags. The corpus exhibited a label-regime shift in mid-March, which was accounted for in splitting.
+
+\paragraph{Temporal splitting and leakage.}
+Customer-care corpora contain many near-duplicate messages (the same complaint phrased slightly differently) arriving minutes apart. A random split places such near-duplicates on both sides of the partition, leaking information and inflating measured performance. We therefore used a temporal split: training on messages up to 25 January, validating on 26 January to 8 February, and testing on 9 February to 8 March. This ordering mimics real deployment, in which a model trained on the past is applied to the future. A consequence bears on Section~\ref{sec:results}: the leakage-clean, human-adjudicated results are those for the urgency head on a quarantined gold test set of 120 messages, whereas the issue and sentiment absolute figures were computed on a validation split and are therefore optimistic; we report the latter for relative comparison and flag them as validation-split estimates wherever they appear.
+
+\subsection{Data preparation}
+
+Data preparation was implemented in Python with pandas. Personally identifiable information was handled as a governance requirement: structured PII (phone numbers, national identification numbers, account numbers, email addresses) was detected by regular expression and masked in any exported or logged data, while the model input path was deliberately left unmasked at both training and inference, so that the training and serving distributions were identical and no train/serve mismatch was introduced; the masked entities carry no triage signal. Missing and malformed records were removed, duplicates dropped, and non-linguistic content (bare numbers, isolated links, automated receipts) filtered out. Emojis were converted to descriptive text tokens rather than stripped, because in customer-care text they frequently carry sentiment or urgency.
+
+Classical preprocessing steps standard for bag-of-words pipelines were deliberately omitted. Lower-casing was not applied, because casing carries affect and the tokenizer is case-aware; stemming and lemmatisation were not applied, because subword tokenisation already decomposes morphologically rich Swahili and Sheng forms and no reliable Sheng stemmer exists; stop-word removal was not applied, because self-attention depends on function words. Tokenisation and vectorisation were a single step: the encoder's pretrained SentencePiece tokenizer both segmented each message into subword units and mapped them to embedding vectors.
+
+\paragraph{The three labelling problems.}
+The labels for the three heads were broken in three different ways, and diagnosing each was a precondition for modelling. \emph{Issue.} The available issue labels were agent workflow dispositions (for example, a code meaning ``no response required'') rather than content categories, and roughly a quarter of tagged messages were greetings, bare numbers or receipts carrying an operational code but no customer issue. The remedy was semantic regrouping of the roughly two hundred raw tags followed by content-based relabelling into ten operational categories. \emph{Sentiment.} The sentiment labels came from a keyword heuristic. A classifier trained on them reported a macro-F1 of 0.835, but this was circular: the model was recovering the heuristic's keywords, not sentiment. Against a genuine human-annotated set the honest figure was 0.673, and careful re-annotation, which changed 29\% of the labels (mostly subtle negatives the keywords missed), raised the honest figure to 0.725. \emph{Urgency.} Urgency had no naturally occurring label. A first attempt generated silver labels with small language models, with the consequences reported in Section~\ref{sec:llm-soften}; a separate audit found that an early human ``gold'' set was itself mislabelled. Both sources had to be rebuilt.
+
+\subsection{Modelling}
+\label{sec:modelling}
+The model used a multi-task architecture: a single shared encoder feeding three prediction heads, one per target (Figure~\ref{fig:arch}). The shared encoder was AfroXLMR-large \citep{alabi2022adapting} (Hugging Face checkpoint \texttt{Davlan/afro-xlmr-large}), pretrained on African-language text with a hidden size of 1024, whose lower layers were frozen and whose upper layers (approximately the top six) were fine-tuned, so the model adapted to the customer-care domain while retaining the cross-lingual competence acquired in pretraining and limiting overfitting on limited task data. The shared representation was the pooled \texttt{[CLS]} vector.
+
+The issue and sentiment heads were nominal classifiers, each a linear layer mapping the pooled representation to class logits with prediction by $\arg\max$ and training by cross-entropy (class-weighted for the imbalanced sentiment head). The urgency head was ordinal: its three levels, low, medium and high (encoded $0 < 0.5 < 1$), are ordered, so it was implemented with the rank-consistent CORN formulation of \citet{shi2023corn}, which for $k$ levels predicts $k-1$ cumulative threshold logits and decodes the level as
+\begin{equation}
+\mathrm{rank} = \sum_{j} \mathbb{I}\!\left[\prod_{i\le j} \sigma(z_i) > 0.5\right],
+\label{eq:corn}
+\end{equation}
+making the model's errors respect the severity ordering, so that mistaking a high-urgency message for medium is penalised less than mistaking it for low.
+
+The encoder applies self-attention \citep{vaswani2017attention}, weighting the relevance of every token to every other; for query, key and value matrices $Q$, $K$, $V$,
+\begin{equation}
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V,
+\label{eq:attn}
+\end{equation}
+where $d_k$ is the key dimension.
+
+The shared encoder and three heads were trained jointly with a masked multi-task objective: for each example, only heads with a label contributed to the loss, so abundant issue and sentiment labels did not bias the encoder against scarcer urgency labels. Hand-adjudicated examples were up-weighted ($2\times$) relative to distilled labels, class imbalance within a head was handled by inverse-frequency weighting with the effective-number scheme of \citet{cui2019class} as an alternative, and optimisation used Adam with per-epoch checkpointing and model selection on the validation split.
+
+\paragraph{The label-rescue methodology.}
+The pattern that repeatedly recovered performance, offered here as the reusable methodological contribution, had four steps: (1) audit against human gold before trusting any metric, computing agreement, the confusion matrix, and critically the direction of error; (2) quality-gate before scaling, relabelling a small slice and scaling only if agreement with hand labels cleared a preset threshold; (3) distil with a strong teacher, using a frontier model anchored with few-shot hand-labelled examples; and (4) weight trusted labels above distilled ones, always evaluating on a human-annotated held-out set rather than on labels produced by the process being evaluated. In our pipeline a frontier model relabelled roughly 2,900 additional rows only after clearing a gate at 80\% issue and 91\% sentiment agreement with hand labels, giving a final training set of approximately 4,400 rows with hand labels weighted twice.
+
+\subsection{Evaluation metrics}
+
+Metrics were matched to task type. For the issue and sentiment heads the primary metric was macro-averaged $F_1$, which averages the per-class harmonic mean of precision and recall with equal weight per class. For the urgency head, because the task is ordinal with an asymmetric cost structure, the primary metrics were quadratic-weighted Cohen's $\kappa$ ($\kappa_w$), which penalises larger ordinal errors more heavily, and emergency recall, the fraction of true high-urgency messages recovered, with the false-emergency rate reported alongside. Two uses of $\kappa$ are distinguished throughout: unweighted $\kappa$ for inter-annotator and label-validation agreement, where for observed agreement $p_o$ and chance agreement $p_e$,
+\begin{equation}
+\kappa = \frac{p_o - p_e}{1 - p_e},
+\label{eq:kappa}
+\end{equation}
+and quadratic-weighted $\kappa_w$ for scoring model predictions against gold. The urgency head was evaluated exclusively on the human-adjudicated gold set of 120 messages quarantined from all training. Confidence intervals are not reported in the result tables.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{The central finding: cheap LLM labellers soften emergencies}
+\label{sec:llm-soften}
+The most consequential result concerns the labels, not the model. Silver urgency labels generated by small language models agreed with human gold at an unweighted Cohen's $\kappa$ of only 0.147, near chance. The danger, however, lay in the structure of the disagreement: the small models did not err symmetrically: they systematically under-called emergencies, recovering only 17 of 32 genuine high-urgency messages (53\%) in the overlap set and downgrading real outages and money-loss cases to medium or low. On inspection the mechanism was that small models hedge toward the safe middle of an ordinal scale, mis-parse the severity of code-switched Sheng distress, and ignore explicit rubric rules such as ``uncertainty about the cause does not lower urgency.'' The failure was thus not random noise but a directional bias precisely opposed to the task's purpose. By contrast, a model trained on clean hand labels reached 73\% emergency recall ($\kappa_w$ 0.548) on the same gold set. In low-resource, code-switched urgency labelling, the cheap and free small-model tiers reproduce an emergency-softening bias that no downstream model can undo, because the signal was destroyed before training began.
+
+\begin{figure}[t!]
+\begin{center}
+\includegraphics[width=0.70\textwidth,keepaspectratio]{figures/fig1.png}
+\end{center}
+\caption{Multi-task architecture. The shared AfroXLMR-large encoder produces a single 1024-dimensional contextual representation of the message; its lower layers are frozen and its upper layers fine-tuned on the customer-care data. Three task-specific heads read that representation in parallel: a ten-class issue classifier and a binary sentiment classifier, each a linear-plus-softmax layer trained with cross-entropy, and an ordinal urgency head using the rank-consistent CORN formulation with a cumulative-link loss.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Label rescue recovers the emergency signal}
+
+Table~\ref{tab:urgency} reports the deployed model's honest urgency performance on the leakage-free human-gold test set: emergency recall of 0.765 (39/51). An earlier labelling regime, in which both machine and initial-human labels were broken, under-called emergencies; we do not treat that historical low as a comparable test result.
+
+A $\kappa_w$ of 0.574 sits in the moderate range on conventional scales. We accept it as the operating point because it represents a large improvement over every prior configuration and because the gold set is reserved strictly for evaluation. The residual is real and not concealed: roughly one in four true emergencies still lands medium or low, and about 12\% of non-emergencies escalate. Error inspection concentrated the misses on prolonged network degradation and router/5G complaints, some of which are genuine label disputes rather than model failures, and the false escalations on ``no network'' phrasings the gold set marked medium or low.
+
+\begin{table}[t]
+\caption{Urgency head, deployed joint model, on the human-adjudicated gold test set ($n{=}120$, leakage-free). Recall and false-emergency rate reported as counts.}
+\label{tab:urgency}
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Metric & Value \\
+\midrule
+Accuracy & 0.733 \\
+Quadratic-weighted Cohen's $\kappa_w$ & 0.574 \\
+Emergency recall & 0.765 (39/51) \\
+False-emergency rate & 0.116 (8/69) \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Multi-task versus single-task: un-starving the scarce head}
+
+We compared three configurations on identical clean labels: three independent single-task models (standalone), a jointly-trained model on the smaller early dataset (small-joint), and a jointly-trained model after validated relabelling enlarged the urgency training set (big-joint). Table~\ref{tab:mtl} reports the comparison.
+
+\begin{table}[t]
+\caption{Single-task versus multi-task on identical clean labels. Urgency is on the leakage-free gold test set; sentiment on a human test set; issue on a validation split (optimistic, Section~3.2). Best per row in bold.}
+\label{tab:mtl}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Head (metric) & Big-joint & Standalone & Small-joint \\
+\midrule
+Urgency (gold $\kappa_w$) & \textbf{0.574} & 0.548 & 0.475 \\
+Urgency (emergency recall) & \textbf{0.76} & 0.73 & 0.61 \\
+Sentiment (human test $F_1$) & \textbf{0.783} & 0.725 & 0.758 \\
+Issue (val.\ macro-$F_1$)$^\dagger$ & 0.655 & \textbf{0.690} & 0.659 \\
+\bottomrule
+\multicolumn{4}{l}{\footnotesize $^\dagger$Validation-split figure, known to be optimistic; reported for relative comparison only.}
+\end{tabular}
+\end{center}
+\end{table}
+
+Two results stand out. First, the small-joint model underperformed single-task on urgency ($\kappa_w$ 0.475 versus 0.548): with only around 870 urgency-labelled rows against roughly 1,490 for the other heads, urgency lost the gradient competition in the shared encoder and was starved, a concrete instance of the negative-transfer risk multi-task learning warns of \citep{caruana1997multitask}. Second, the remedy was data-driven, not architectural: enlarging the urgency set through validated relabelling un-starved the head, and the big-joint model then overtook single-task on urgency and sentiment, the two operationally critical heads, while remaining marginally behind on issue. The multi-task design is thus vindicated, but conditionally, once the scarce head has enough validated signal to compete.
+
+\subsection{A qualitative test of semantic urgency}
+
+The deployed model correctly routes the calm-emergency case from Section~1: ``My money was sent but haijafika, I can't reach anyone'' is classified as a mobile-money issue at maximum urgency, despite containing no explicit urgency keyword and no negative-sentiment lexical marker: the behaviour the whole effort targeted and precisely the behaviour the emergency-softening silver labels destroyed.
+
+\section{Discussion}
+
+\paragraph{Why labels, not models.}
+Three heads failed for three unrelated reasons, and all three were labels. This is not a claim that architecture never matters but an argument about where the leverage is in this regime: given a fixed budget of effort, the marginal return on auditing and repairing labels dominated the marginal return on model changes at every point. The diagnostic heuristic we draw is concrete: when a head underperforms, interrogate the labels before the model, and interrogate the direction of label error, not merely its magnitude, because a directional bias aligned against the task, as with emergency-softening, is far more harmful than symmetric noise of the same $\kappa$.
+
+\paragraph{The specific danger of LLM labellers.}
+Distillation from language models is increasingly used to manufacture labels where none exist, and cheap tiers are attractive. Our result shows that on an ordinal, cost-asymmetric task a cheap labeller's errors can be structured precisely against the outcome that matters, and that an aggregate agreement statistic can look merely mediocre while concealing a targeted failure. Validation must therefore examine error direction and per-class recall on the critical class, not just a headline agreement number \citep{agro2023handling,gwet2008computing}.
+
+\paragraph{Limitations.}
+We are candid about the following. First, the issue and sentiment absolute figures are validation-split estimates and are optimistic relative to production performance because of near-duplicate leakage; only the urgency gold-test results are leakage-clean, and a temporal-split re-evaluation of all three heads is the clear next step. The gold test set reports urgency only. Sentiment figures are validation-split estimates; a separate sample size for a human sentiment test set is not reported. Second, negative-sentiment precision is low (approximately 0.29): the model favours recall, the correct trade-off for a routing system that must not miss complaints, but a non-trivial fraction of escalated messages are not truly negative. Third, Sheng remains under-represented in the encoder's pretraining, so competence is expected to be weaker on Sheng-heavy than on Swahili--English text; we do not report a per-language breakdown for English, Swahili and Sheng. Fourth, we did not run encoder or hyperparameter ablations, so we do not claim that performance is independent of encoder choice or hyperparameters. Fifth, the joint versus single-task comparison in Table~\ref{tab:mtl} is not data-matched: the big-joint model was trained after validated relabelling enlarged the urgency set, and we do not report training-set sizes that would allow a fully size-matched reading of standalone against big-joint. Sixth, annotator-count and inter-annotator-agreement details are limited: we report silver-versus-human and gate-agreement figures, but not a complete human--human IAA protocol. Seventh, any live deployment on real customer data remains subject to the operator's constraints on identification of the data source, which are administrative rather than technical but non-negotiable.
+
+\paragraph{Deployment.}
+The system is served as a production artifact rather than a notebook: the model runs on a serverless GPU platform behind a thin API, with the interactive interface served from the same platform, scaling to zero when idle. Because triage decisions are made one message at a time this is an online-prediction service. Following CRISP-ML(Q) \citep{studer2021towards}, an evaluation harness scores any candidate model against the frozen gold set before promotion, checking for regression against the incumbent; full automation of the promotion gate and drift monitoring in production is scoped as ongoing work rather than claimed as complete.
+
+\section{Conclusion}
+
+We set out to triage code-switched Kenyan customer-care messages on three axes and found, three times over, that the constraint was the label, not the model. Cheap language-model labellers did not merely add noise to urgency: they softened the emergencies the system exists to catch, agreeing with human judgement at $\kappa$ 0.147 and recovering barely half of genuine crises. A disciplined pipeline (audit against human gold, gate before scaling, distil with a strong teacher, weight trusted labels above distilled ones) recovered the signal; on a leakage-free gold test set the deployed model reached emergency recall of 0.765 (39/51), with the jointly-trained model matching or beating single-task baselines on the two heads that matter once its scarce urgency head was given enough validated data to compete. In low-resource, code-switched NLP the highest-leverage intervention is not a larger model but a disciplined label pipeline, and evaluation in this regime must scrutinise the direction of error, not only its magnitude, because the cheapest labels fail hardest exactly where the stakes are highest.
+
+\section{Ethics and Data Statement}
+
+The study used anonymized inbound customer-care messages from an anonymized Kenyan mobile network operator. Use of the data for this research was approved. The approving body is withheld for confidentiality. There is no approval to name or otherwise identify the data source. Structured personally identifiable information (including phone numbers, national identification numbers, account numbers, and email addresses) was detected by regular expression and masked in any exported or logged data.
+
+\acks{We thank Strathmore University and the Strathmore Institute of Mathematical Sciences for their support of this work. The authors declare no competing interests. Funding: none declared.}
+
+\vskip 0.2in
+\bibliography{refs}
+
+\end{document}
