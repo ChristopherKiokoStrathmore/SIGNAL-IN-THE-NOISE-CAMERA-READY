@@ -5,7 +5,7 @@ Source rebuilt in `/workspace/afrilang/camera-ready/` from `sources/submitted.pd
 
 ## Changes made (one line per change)
 
-- WjEG-7. §4.4 “Airtel-Money issue” → “mobile-money issue”; every operator-identifying brand removed from the TeX, bibliography and compiled PDF (zero hits). §3.2 data source is now “anonymized inbound customer-care messages from an anonymized Kenyan mobile network operator”; “referred to by pseudonym” dropped.
+- WjEG-7. In §4.4 the operator's brand name was replaced with "mobile-money"; all operator-identifying names were removed from the TeX, bibliography and compiled PDF (zero hits). §3.2 data source is now “anonymized inbound customer-care messages from an anonymized Kenyan mobile network operator”; “referred to by pseudonym” dropped.
 - WjEG-6. New §7 Ethics and Data Statement (before references) uses the already-drafted paragraph: approved use, approving body withheld, no approval to name the source, structured PII masked. Nothing invented (no body name, no approval number).
 - WjEG-5. CORN is cited where the ordinal head is introduced (§3.4 and Figure 1 caption) as Shi, Cao and Raschka, *Pattern Analysis and Applications* 2023, doi 10.1007/s10044-023-01181-9 (arXiv:2111.08851). The suggested “Cao, Mirjalili, Raschka” attribution is CORAL (2020), not CORN; the official CORN citation was used instead. Flag for Chris.
 - WjEG-8. The 9%→76% emergency-recall jump is removed from the abstract, introduction, §4.2 and the conclusion. Table 1 still reports 0.765 (39/51). §4.2 now says an earlier labelling regime under-called emergencies and is not treated as a comparable test result. No substitute interval or 9%/76% headline was invented.
@@ -27,4 +27,4 @@ Source rebuilt in `/workspace/afrilang/camera-ready/` from `sources/submitted.pd
 ## Build
 
 Command: `cd /workspace/afrilang/camera-ready && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`  
-Result: success, 14 pages (letter). Content excluding references is about 11 pages (pp. 1–11, plus a short overflow on p. 12 for the end of Ethics and the Acknowledgments). References run pp. 12–14. Footer present on p. 1 only. `airtel` hits in the PDF and TeX: 0.
+Result: success, 14 pages (letter). Content excluding references is about 11 pages (pp. 1–11, plus a short overflow on p. 12 for the end of Ethics and the Acknowledgments). References run pp. 12–14. Footer present on p. 1 only. The operator's brand name was replaced with "mobile-money", and all operator-identifying names were removed (zero hits).
