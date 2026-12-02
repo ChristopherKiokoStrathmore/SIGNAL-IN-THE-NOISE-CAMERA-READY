@@ -28,3 +28,16 @@ Source rebuilt in `/workspace/afrilang/camera-ready/` from `sources/submitted.pd
 
 Command: `cd /workspace/afrilang/camera-ready && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`  
 Result: success, 14 pages (letter). Content excluding references is about 11 pages (pp. 1–11, plus a short overflow on p. 12 for the end of Ethics and the Acknowledgments). References run pp. 12–14. Footer present on p. 1 only. The operator's brand name was replaced with "mobile-money", and all operator-identifying names were removed (zero hits).
+
+## Update — Wed 2 Dec 2026 (full reviews received; tracked in GitHub issue #3)
+
+Text-only fixes applied; no new experiments, and no numbers beyond those already in the paper.
+
+- WjEG W5 (sentiment test set conflict). §3.2 and Limitations no longer call sentiment figures validation-split estimates; they now say a separate human-annotated sentiment set (not the quarantined gold set), matching Table 2. Its *n* is still not stated (needs Chris).
+- WjEG W2 (confound). "Controlled … on identical clean labels" removed from Contribution 4, §4.3 and the Table 2 caption; §4.3 states the comparison is not data-matched. "Overtook" / "vindicated" replaced with parity wording (39 vs 37 of 51 is within sampling error).
+- WjEG W1 (capacity). "Rather than by model capacity" removed from the abstract, Contribution 1, the Discussion and the Conclusion; Limitations now also lists model capacity among the ablations not run.
+- WjEG W5 / Q3 (CIs). 95% Wilson intervals added from existing counts: Table 1 (recall 0.63–0.86, false-emergency 0.06–0.21), Table 2 caption (all three recall rates), §4.1 silver-label recall (36–69%), abstract and conclusion. Wilson (1927) added to refs.bib. κ_w and macro-F1 intervals and paired tests are still missing, because they need per-message predictions.
+- Leakage wording. Limitations now gives the reasons issue figures are optimistic: model selection on the validation split, and near-duplicates straddling the split boundaries.
+- Not changed: Figure 1 (top 8 layers) vs text (top six). Needs Chris to say which is correct.
+
+Build: `latexmk -pdf`, exit 0, 14 pages, no undefined references. The Overleaf zip has been re-synced.
