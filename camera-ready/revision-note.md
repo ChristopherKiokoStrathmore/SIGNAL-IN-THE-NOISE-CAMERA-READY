@@ -41,3 +41,13 @@ Text-only fixes applied; no new experiments, and no numbers beyond those already
 - Not changed: Figure 1 (top 8 layers) vs text (top six). Needs Chris to say which is correct.
 
 Build: `latexmk -pdf`, exit 0, 14 pages, no undefined references. The Overleaf zip has been re-synced.
+
+## Update — Thu 3 Dec 2026 (synced with Christopher's compiled PDF)
+
+- Commit 1: the source now reproduces the text of Christopher's 3 Dec PDF (labeller names, PII masked before modelling, new Ethics statement, Data and Code Availability, sentiment n=150, 868 urgency rows, first-round IAA, redrawn Figure 1 with top 6 layers). His `[TODO]` in the Table 2 caption is kept.
+- Commit 2: consistency fixes with no new facts:
+  - Sentiment is described the same way in §3.2, Table 2 and Limitations: a human-annotated set of 150.
+  - Limitations gives model selection on the validation split as the reason issue figures are optimistic, and no longer proposes the temporal split as future work.
+  - Wilson (1927) is cited.
+  - The conclusion is back in line with the abstract and §4.3: no "matching or beating" and no "not a larger model".
+- Still open for Christopher: the Table 2 TODO (if 0.783 was scored on the validation split, revert the sentiment wording); the ethics review and legal basis; big-joint training size and the standalone baseline's data; hyperparameters; gold-set time window; the OpenReview TL;DR and abstract; the PMLR agreement.
