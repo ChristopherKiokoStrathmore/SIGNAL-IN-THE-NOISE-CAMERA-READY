@@ -28,3 +28,35 @@ Source rebuilt in `/workspace/afrilang/camera-ready/` from `sources/submitted.pd
 
 Command: `cd /workspace/afrilang/camera-ready && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`  
 Result: success, 14 pages (letter). Content excluding references is about 11 pages (pp. 1–11, plus a short overflow on p. 12 for the end of Ethics and the Acknowledgments). References run pp. 12–14. Footer present on p. 1 only. The operator's brand name was replaced with "mobile-money", and all operator-identifying names were removed (zero hits).
+
+## Update — Wed 2 Dec 2026 (full reviews received; tracked in GitHub issue #3)
+
+Text-only fixes applied; no new experiments, and no numbers beyond those already in the paper.
+
+- WjEG W5 (sentiment test set conflict). §3.2 and Limitations no longer call sentiment figures validation-split estimates; they now say a separate human-annotated sentiment set (not the quarantined gold set), matching Table 2. Its *n* is still not stated (needs Chris).
+- WjEG W2 (confound). "Controlled … on identical clean labels" removed from Contribution 4, §4.3 and the Table 2 caption; §4.3 states the comparison is not data-matched. "Overtook" / "vindicated" replaced with parity wording (39 vs 37 of 51 is within sampling error).
+- WjEG W1 (capacity). "Rather than by model capacity" removed from the abstract, Contribution 1, the Discussion and the Conclusion; Limitations now also lists model capacity among the ablations not run.
+- WjEG W5 / Q3 (CIs). 95% Wilson intervals added from existing counts: Table 1 (recall 0.63–0.86, false-emergency 0.06–0.21), Table 2 caption (all three recall rates), §4.1 silver-label recall (36–69%), abstract and conclusion. Wilson (1927) added to refs.bib. κ_w and macro-F1 intervals and paired tests are still missing, because they need per-message predictions.
+- Leakage wording. Limitations now gives the reasons issue figures are optimistic: model selection on the validation split, and near-duplicates straddling the split boundaries.
+- Not changed: Figure 1 (top 8 layers) vs text (top six). Needs Chris to say which is correct.
+
+Build: `latexmk -pdf`, exit 0, 14 pages, no undefined references. The Overleaf zip has been re-synced.
+
+## Update — Thu 3 Dec 2026 (synced with Christopher's compiled PDF)
+
+- Commit 1: the source now reproduces the text of Christopher's 3 Dec PDF (labeller names, PII masked before modelling, new Ethics statement, Data and Code Availability, sentiment n=150, 868 urgency rows, first-round IAA, redrawn Figure 1 with top 6 layers). His `[TODO]` in the Table 2 caption is kept.
+- Commit 2: consistency fixes with no new facts:
+  - Sentiment is described the same way in §3.2, Table 2 and Limitations: a human-annotated set of 150.
+  - Limitations gives model selection on the validation split as the reason issue figures are optimistic, and no longer proposes the temporal split as future work.
+  - Wilson (1927) is cited.
+  - The conclusion is back in line with the abstract and §4.3: no "matching or beating" and no "not a larger model".
+- Still open for Christopher: the Table 2 TODO (if 0.783 was scored on the validation split, revert the sentiment wording); the ethics review and legal basis; big-joint training size and the standalone baseline's data; hyperparameters; gold-set time window; the OpenReview TL;DR and abstract; the PMLR agreement.
+
+## Update — Thu 3 Dec 2026 (ethics wording, baseline data)
+
+- Ethics: data accessed under a restricted (gated) research arrangement. The arrangement permits research use but forbids naming the provider or releasing raw data. The provider is withheld under that arrangement, not to obscure provenance. No customers were contacted and no re-identification was attempted. The provider is still not named.
+- §4.3: the standalone urgency model is the hand-label-only model from §4.1 (same κ_w 0.548 and recall 0.725), so it did not see the enlarged set. This answers WjEG's direct question from the paper's own numbers. Christopher to confirm.
+
+## Update — Thu 3 Dec 2026 (Table 2 TODO resolved)
+
+- Christopher confirmed that the sentiment 0.783 was scored on the 150-message human-annotated set, not the validation split. The TODO has been removed, and the sentiment wording from 3 Dec is confirmed.
