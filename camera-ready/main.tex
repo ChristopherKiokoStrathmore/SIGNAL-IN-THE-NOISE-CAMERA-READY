@@ -186,7 +186,7 @@ False-emergency rate & 0.116 (8/69), 95\% CI [0.06, 0.21] \\
 We compared three configurations: three independent single-task models (standalone), a jointly-trained model on the smaller early dataset (small-joint), and a jointly-trained model after validated relabelling enlarged the urgency training set (big-joint). The standalone urgency model is the one trained on clean hand labels in Section~\ref{sec:llm-soften}; it did not see the enlarged relabelled set, so big-joint had both more urgency data and joint training, and the two effects cannot be separated here. Table~\ref{tab:mtl} reports the comparison.
 
 \begin{table}[t]
-\caption{Single-task versus multi-task. The configurations are not data-matched (Section~5). Urgency is on the held-out gold test set; sentiment is on a human-annotated set ($n{=}150$, [TODO: confirm that 0.783 was scored on these 150 and not on the validation split]); issue is on the validation split (optimistic, Section~3.2). Recall intervals are 95\% Wilson: big-joint [0.63, 0.86], standalone [0.59, 0.83], small-joint [0.47, 0.73]. Best per row in bold.}
+\caption{Single-task versus multi-task. The configurations are not data-matched (Section~5). Urgency is on the held-out gold test set; sentiment is on a separate human-annotated set ($n{=}150$); issue is on the validation split (optimistic, Section~3.2). Recall intervals are 95\% Wilson: big-joint [0.63, 0.86], standalone [0.59, 0.83], small-joint [0.47, 0.73]. Best per row in bold.}
 \label{tab:mtl}
 \begin{center}
 \begin{tabular}{lccc}

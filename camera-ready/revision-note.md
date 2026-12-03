@@ -56,3 +56,7 @@ Build: `latexmk -pdf`, exit 0, 14 pages, no undefined references. The Overleaf z
 
 - Ethics: data accessed under a restricted (gated) research arrangement. The arrangement permits research use but forbids naming the provider or releasing raw data. The provider is withheld under that arrangement, not to obscure provenance. No customers were contacted and no re-identification was attempted. The provider is still not named.
 - §4.3: the standalone urgency model is the hand-label-only model from §4.1 (same κ_w 0.548 and recall 0.725), so it did not see the enlarged set. This answers WjEG's direct question from the paper's own numbers. Christopher to confirm.
+
+## Update — Thu 3 Dec 2026 (Table 2 TODO resolved)
+
+- Christopher confirmed that the sentiment 0.783 was scored on the 150-message human-annotated set, not the validation split. The TODO has been removed, and the sentiment wording from 3 Dec is confirmed.
